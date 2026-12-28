@@ -4,7 +4,7 @@ import { createTencentRecognizer, normalizeTencentResult } from './tencent-ocr.m
 import { MAX_IMAGE_BYTES, detectImageType } from './image-utils.mjs'
 import { createFtpClient, createFtpPoller, ftpConfigFromEnv } from './ftp-poller.mjs'
 import { createFtpResultStore } from './ftp-results.mjs'
-import { listVideos, resolveVideo, streamVideo, downloadVideo, videoRootFromEnv } from './videos.mjs'
+import { listVideos, resolveVideo, streamPlayable, downloadVideo, videoRootFromEnv } from './videos.mjs'
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_IMAGE_BYTES, files: 1 } })
 
@@ -77,10 +77,10 @@ export function createApp({ recognize = createTencentRecognizer(), ftpPoller, ft
     res.json({ configured: Boolean(videoRoot), videos: listVideos(videoRoot) })
   })
 
-  app.get('/api/videos/stream', (req, res) => {
+  app.get('/api/videos/stream', async (req, res) => {
     const file = resolveVideo(videoRoot, req.query.path)
     if (!file) return res.status(404).json({ code: 'VIDEO_NOT_FOUND', message: '视频不存在或已被移除' })
-    streamVideo(req, res, file)
+    await streamPlayable(req, res, file)
   })
 
   app.get('/api/videos/download', (req, res) => {

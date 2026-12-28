@@ -1,7 +1,10 @@
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
+import { spawn } from 'node:child_process'
 
 const VIDEO_EXTS = new Set(['.mp4', '.avi', '.mkv', '.mov', '.webm', '.m4v', '.ts', '.flv', '.wmv', '.mpg', '.mpeg'])
+const PLAYABLE_CODECS = new Set(['h264', 'hevc', 'vp8', 'vp9', 'av1'])
 const MIME = {
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
@@ -117,4 +120,48 @@ export function downloadVideo(res, filePath, downloadDir = path.join(process.cwd
   } catch (error) {
     if (!res.headersSent) res.status(500).json({ code: 'DOWNLOAD_FAILED', message: '视频下载失败，请重试' })
   }
+}
+
+function probeCodec(filePath) {
+  return new Promise((resolve) => {
+    const proc = spawn('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name', '-of', 'default=noprint_wrappers=1:nokey=1', filePath])
+    let out = ''
+    proc.stdout.on('data', chunk => { out += chunk })
+    proc.on('error', () => resolve(null))
+    proc.on('close', () => resolve(out.trim() || null))
+  })
+}
+
+function transcodeToH264(srcPath, destPath) {
+  return new Promise((resolve, reject) => {
+    const proc = spawn('ffmpeg', ['-y', '-v', 'error', '-i', srcPath, '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', destPath])
+    proc.on('error', reject)
+    proc.on('close', code => (code === 0 ? resolve() : reject(new Error(`ffmpeg 退出码 ${code}`))))
+  })
+}
+
+const transcodeJobs = new Map()
+function transcodeCached(srcPath, destPath) {
+  if (transcodeJobs.has(destPath)) return transcodeJobs.get(destPath)
+  const job = transcodeToH264(srcPath, destPath).finally(() => transcodeJobs.delete(destPath))
+  transcodeJobs.set(destPath, job)
+  return job
+}
+
+export async function streamPlayable(req, res, filePath) {
+  const codec = await probeCodec(filePath)
+  if (codec && PLAYABLE_CODECS.has(codec)) {
+    streamVideo(req, res, filePath)
+    return
+  }
+  const cacheDir = path.join(os.tmpdir(), 'smart-parking-video-cache')
+  fs.mkdirSync(cacheDir, { recursive: true })
+  const destPath = path.join(cacheDir, `${path.basename(filePath)}.h264.mp4`)
+  try {
+    if (!fs.existsSync(destPath)) await transcodeCached(filePath, destPath)
+  } catch (error) {
+    if (!res.headersSent) res.status(500).json({ code: 'TRANSCODE_FAILED', message: '视频转码失败，请稍后重试' })
+    return
+  }
+  streamVideo(req, res, destPath)
 }

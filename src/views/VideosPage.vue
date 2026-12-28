@@ -116,9 +116,10 @@ onMounted(refresh)
   <el-dialog v-model="dialogVisible" :title="playing?.name" width="860px" destroy-on-close>
     <video v-if="playing" :key="playing.relPath" :src="streamUrl(playing)" controls autoplay class="video-player"></video>
     <div v-if="playing" class="video-meta"><el-icon><VideoCamera /></el-icon> {{ playing.entrance }} · {{ directionLabel(playing.direction) }} · {{ formatTime(timeOf(playing)) }}</div>
+    <p v-if="playing" class="transcode-hint">边端视频若为 MPEG-4 等浏览器不支持的编码，系统会自动转码为 H.264 后播放，首次播放请稍候。</p>
   </el-dialog>
 </template>
 
 <style scoped>
-.video-name{font-weight:600;color:#1c314f}.video-player{width:100%;max-height:520px;background:#000;border-radius:6px}.video-meta{display:flex;align-items:center;gap:6px;margin-top:10px;color:#8493a8;font-size:12px}
+.video-name{font-weight:600;color:#1c314f}.video-player{width:100%;max-height:520px;background:#000;border-radius:6px}.video-meta{display:flex;align-items:center;gap:6px;margin-top:10px;color:#8493a8;font-size:12px}.transcode-hint{margin:6px 0 0;color:#a3adbc;font-size:11px}
 </style>
