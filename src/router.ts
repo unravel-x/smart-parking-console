@@ -6,6 +6,7 @@ import VehiclesPage from './views/VehiclesPage.vue'
 import RecordsPage from './views/RecordsPage.vue'
 import ExceptionsPage from './views/ExceptionsPage.vue'
 import RulesPage from './views/RulesPage.vue'
+import VideosPage from './views/VideosPage.vue'
 
 export default createRouter({
   history: createWebHistory(),
@@ -17,5 +18,6 @@ export default createRouter({
     { path: '/records', component: RecordsPage },
     { path: '/exceptions', component: ExceptionsPage },
     { path: '/rules', component: RulesPage },
+    { path: '/videos', component: VideosPage },
   ],
 })

@@ -4,6 +4,7 @@ import { createTencentRecognizer, normalizeTencentResult } from './tencent-ocr.m
 import { MAX_IMAGE_BYTES, detectImageType } from './image-utils.mjs'
 import { createFtpClient, createFtpPoller, ftpConfigFromEnv } from './ftp-poller.mjs'
 import { createFtpResultStore } from './ftp-results.mjs'
+import { listVideos, resolveVideo, streamVideo, downloadVideo, videoRootFromEnv } from './videos.mjs'
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_IMAGE_BYTES, files: 1 } })
 
@@ -29,7 +30,7 @@ function errorResponse(error) {
   return { status: 502, code: 'OCR_UPSTREAM_ERROR', message: '识别服务暂时不可用，请稍后重试或手动录入' }
 }
 
-export function createApp({ recognize = createTencentRecognizer(), ftpPoller, ftpResults = createFtpResultStore() } = {}) {
+export function createApp({ recognize = createTencentRecognizer(), ftpPoller, ftpResults = createFtpResultStore(), videoRoot = videoRootFromEnv() } = {}) {
   const app = express()
   app.disable('x-powered-by')
   app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); res.set('X-Content-Type-Options', 'nosniff'); next() })
@@ -70,6 +71,22 @@ export function createApp({ recognize = createTencentRecognizer(), ftpPoller, ft
     const image = ftpResults.getImage(Number(req.params.id))
     if (!image) return res.status(404).json({ code: 'FTP_IMAGE_NOT_FOUND', message: '图片已过期或不存在（仅保留最近 20 张）' })
     res.type(image.imageType).send(image.buffer)
+  })
+
+  app.get('/api/videos', (_req, res) => {
+    res.json({ configured: Boolean(videoRoot), videos: listVideos(videoRoot) })
+  })
+
+  app.get('/api/videos/stream', (req, res) => {
+    const file = resolveVideo(videoRoot, req.query.path)
+    if (!file) return res.status(404).json({ code: 'VIDEO_NOT_FOUND', message: '视频不存在或已被移除' })
+    streamVideo(req, res, file)
+  })
+
+  app.get('/api/videos/download', (req, res) => {
+    const file = resolveVideo(videoRoot, req.query.path)
+    if (!file) return res.status(404).json({ code: 'VIDEO_NOT_FOUND', message: '视频不存在或已被移除' })
+    downloadVideo(res, file)
   })
 
   app.use((error, _req, res, _next) => {

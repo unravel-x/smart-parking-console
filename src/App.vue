@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import { DataAnalysis, Camera, Wallet, Van, Tickets, Warning, Setting, Fold, Expand, Bell, Clock, Connection } from '@element-plus/icons-vue'
+import { DataAnalysis, Camera, Wallet, Van, Tickets, Warning, Setting, Fold, Expand, Bell, Clock, Connection, VideoCamera } from '@element-plus/icons-vue'
 import { formatTime } from './domain/parking'
 import { useParkingStore } from './stores/parking'
 
@@ -23,6 +23,7 @@ const nav = [
   { path: '/records', label: '进出记录', icon: Tickets },
   { path: '/exceptions', label: '异常处理', icon: Warning },
   { path: '/rules', label: '收费规则', icon: Setting },
+  { path: '/videos', label: '边端视频', icon: VideoCamera },
 ]
 const currentTitle = computed(() => nav.find(item => item.path === route.path)?.label || '运营总览')
 
